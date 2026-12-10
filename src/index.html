@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PhoneBridge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand"><img class="logo" src="icons/phonebridge.svg" alt="" width="26" height="26">PhoneBridge</div>
+      <nav aria-label="Sections">
+        <button data-tab="phone" class="active"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Phone</button>
+        <button data-tab="notifications" data-needs-phone><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 0 1-3.4 0"/></svg>Notifications</button>
+        <button data-tab="messages" data-needs-phone><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12Z"/></svg>Messages</button>
+        <button data-tab="calls" data-needs-phone><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>Calls</button>
+        <button data-tab="contacts" data-needs-phone><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Contacts</button>
+        <button data-tab="calendar" data-needs-phone><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+        <button data-tab="email"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 8 9 6 9-6"/></svg>Email</button>
+        <button data-tab="files" data-needs-phone><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Files</button>
+      </nav>
+      <div id="connection" class="pill"><i class="state"></i><span id="status">Waiting for phone</span></div>
+    </aside>
+
+    <div id="content">
+      <main id="phone">
+        <header class="page-head">
+          <div><h1>Phone</h1><p class="sub" id="phoneSub">Link your phone to see its notifications, messages, calls, contacts and calendar here.</p></div>
+        </header>
+        <section id="pairing" class="card">
+          <img id="qr" alt="Pairing QR code" width="220" height="220">
+          <div>
+            <h2>Connect your phone</h2>
+            <ol class="steps">
+              <li>Put your phone and this PC on the same Wi-Fi.</li>
+              <li>Open PhoneBridge on the phone and tap Scan.</li>
+              <li>Point the camera at this code.</li>
+            </ol>
+            <p id="hint" class="sub"></p>
+          </div>
+        </section>
+        <section id="linked" class="card" hidden>
+          <div class="who">
+            <img class="phone-icon" src="icons/phonebridge-mono.svg" alt="" width="44" height="44">
+            <div><h2 id="phoneName"></h2><p id="phoneModel" class="sub"></p></div>
+            <span id="phoneState" class="chip"></span>
+          </div>
+          <form id="nameForm" class="inline">
+            <input name="name" maxlength="40" placeholder="Name this phone" aria-label="Phone name" required>
+            <button>Save name</button>
+          </form>
+          <div class="danger-zone">
+            <div><strong>Unlink this phone</strong><p class="sub">The phone forgets this PC and this PC stops showing its data. Contacts already saved in Documents/PhoneBridge stay on disk.</p></div>
+            <button id="unlink" class="danger">Unlink</button>
+          </div>
+          <p id="phoneNote" class="notice" role="status"></p>
+        </section>
+      </main>
+
+      <main id="notifications" hidden>
+        <header class="page-head">
+          <div><h1>Notifications</h1><p class="sub">Everything your phone shows, mirrored here.</p></div>
+          <button id="clearAll" hidden>Clear all</button>
+        </header>
+        <ul id="list" class="stack"></ul>
+      </main>
+
+      <main id="messages" hidden>
+        <header class="page-head">
+          <div><h1>Messages</h1><p class="sub"><span class="chip sms">Green</span> SMS with your contacts &nbsp; <span class="chip internet">Blue</span> internet chat (waiting for a server)</p></div>
+          <div class="actions">
+            <button id="newSms" class="sms">New SMS</button>
+            <button id="newChat">New chat</button>
+            <button id="newGroup">New group</button>
+          </div>
+        </header>
+        <p id="smsStatus" class="notice" role="status"></p>
+        <div id="chat" class="card split">
+          <aside><ul id="threads"></ul></aside>
+          <section>
+            <div class="chat-head">
+              <h2 id="chatName">Select a conversation</h2>
+              <button id="callThread" hidden>Call</button>
+            </div>
+            <input id="chatTo" list="contactNumbers" placeholder="To: name or phone number" hidden>
+            <datalist id="contactNumbers"></datalist>
+            <div id="groupSetup" hidden>
+              <input id="groupName" placeholder="Group name" maxlength="60">
+              <button type="button" id="addMember">Add member</button>
+              <button type="button" id="createGroup">Create group</button>
+              <p id="groupMembers"></p>
+            </div>
+            <div id="bubbles"></div>
+            <form id="sendForm">
+              <textarea id="smsText" rows="2" maxlength="4000" placeholder="Message" required></textarea>
+              <button id="smsSend">Send SMS</button>
+            </form>
+          </section>
+        </div>
+      </main>
+
+      <main id="calls" hidden>
+        <header class="page-head">
+          <div><h1>Calls</h1><p id="callsNote" class="sub">Recent calls from your phone.</p></div>
+          <div class="actions">
+            <button id="allCalls" class="active-filter">All</button>
+            <button id="missedCalls">Missed</button>
+          </div>
+        </header>
+        <ul id="callList" class="stack"></ul>
+      </main>
+
+      <main id="contacts" hidden>
+        <header class="page-head">
+          <div><h1>Contacts</h1><p id="contactStatus" class="sub" role="status"></p></div>
+          <div class="actions">
+            <input id="contactSearch" type="search" placeholder="Search contacts">
+            <button id="contactFolder">Open saved folder</button>
+          </div>
+        </header>
+        <ul id="duplicates" class="stack"></ul>
+        <ul id="people" class="stack"></ul>
+      </main>
+
+      <main id="calendar" hidden>
+        <header class="page-head">
+          <div><h1>Calendar</h1><p id="calendarNote" class="sub"></p></div>
+          <form id="cityForm" class="inline">
+            <input name="city" placeholder="City for weather" required>
+            <button>Set city</button>
+          </form>
+        </header>
+        <div class="cal-layout">
+          <section class="card">
+            <div class="month-bar">
+              <button id="prevMonth" aria-label="Previous month">‹</button>
+              <h2 id="month"></h2>
+              <button id="nextMonth" aria-label="Next month">›</button>
+            </div>
+            <div id="legend"></div>
+            <div id="grid"></div>
+          </section>
+          <section class="side">
+            <p id="weather" class="card" role="status"></p>
+            <div class="card">
+              <h2 id="plannerTitle">Daily planner</h2>
+              <ul id="dayEvents" class="stack"></ul>
+              <form id="plannerForm">
+                <select name="kind" aria-label="Type">
+                  <option value="task">Task</option>
+                  <option value="reminder">Reminder</option>
+                </select>
+                <input name="title" placeholder="What needs doing?" maxlength="200" required>
+                <input name="time" type="time" aria-label="Time">
+                <select name="calendarId" aria-label="Calendar" required></select>
+                <button class="primary">Add to phone</button>
+              </form>
+              <p id="plannerStatus" class="notice" role="status"></p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <main id="email" hidden>
+        <header class="page-head">
+          <div><h1>Email</h1><p id="mailStatus" class="sub" role="status"></p></div>
+          <div class="actions">
+            <select id="account" aria-label="Account"></select>
+            <button id="refresh">Refresh</button>
+            <button id="compose" class="primary">Compose</button>
+            <button id="addAccount">Add account</button>
+            <button id="removeAccount">Remove</button>
+          </div>
+        </header>
+
+        <form id="accountForm" class="card" hidden>
+          <h2>Add an email account</h2>
+          <select name="provider">
+            <option value="gmail">Gmail</option>
+            <option value="yahoo">Yahoo</option>
+            <option value="microsoft">Microsoft (Outlook / 365)</option>
+            <option value="other">Other (IMAP)</option>
+          </select>
+          <p id="accountHelp" class="notice"></p>
+          <button type="button" id="openHelp">Open the page where I create it</button>
+          <input name="email" type="email" placeholder="Email address" required>
+          <input name="password" type="password" placeholder="App password" autocomplete="off">
+          <input name="clientId" placeholder="Application (client) ID">
+          <input name="imapHost" placeholder="IMAP server">
+          <input name="imapPort" type="number" placeholder="IMAP port (993)">
+          <input name="smtpHost" placeholder="SMTP server">
+          <input name="smtpPort" type="number" placeholder="SMTP port (465 or 587)">
+          <div class="actions"><button class="primary">Sign in</button><button type="button" data-close>Cancel</button></div>
+        </form>
+
+        <form id="composeForm" class="card" hidden>
+          <h2>New message</h2>
+          <input name="to" placeholder="To" required>
+          <input name="subject" placeholder="Subject">
+          <textarea name="text" rows="8" placeholder="Message"></textarea>
+          <div class="actions"><button class="primary">Send</button><button type="button" data-close>Cancel</button></div>
+        </form>
+
+        <article id="reader" class="card" hidden>
+          <div class="actions"><button id="back">Back</button><button id="reply">Reply</button></div>
+          <h2 id="readSubject"></h2>
+          <p id="readFrom" class="sub"></p>
+          <p id="readFiles" class="sub"></p>
+          <pre id="readText"></pre>
+        </article>
+
+        <ul id="inbox" class="stack"></ul>
+      </main>
+
+      <main id="files" hidden>
+        <header class="page-head">
+          <div><h1>Files</h1><p class="sub">Wireless transfer over your Wi-Fi, in both directions.</p></div>
+          <div class="actions">
+            <button id="sendFile" class="primary">Send a file to phone</button>
+            <button id="receivedFolder">Open received files</button>
+          </div>
+        </header>
+        <p id="fileStatus" class="notice" role="status"></p>
+        <ul id="received" class="stack"></ul>
+      </main>
+    </div>
+  </div>
+  <div id="toast" role="status" hidden></div>
+
+  <script src="ui/tabs.js"></script>
+  <script src="ui/phone.js"></script>
+  <script src="ui/notifications.js"></script>
+  <script src="ui/weather.js"></script>
+  <script src="ui/calendar.js"></script>
+  <script src="ui/calls.js"></script>
+  <script src="ui/contacts.js"></script>
+  <script src="ui/messages.js"></script>
+  <script src="ui/mail.js"></script>
+  <script src="ui/files.js"></script>
+</body>
+</html>

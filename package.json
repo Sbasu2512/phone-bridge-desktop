@@ -1,0 +1,69 @@
+{
+  "name": "phonebridge-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --linux rpm --publish never",
+    "pack": "electron-builder --linux dir"
+  },
+  "dependencies": {
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.2",
+    "nodemailer": "^10.6.3",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "tweetnacl": "^1.0.3",
+    "tweetnacl-util": "^0.15.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "description": "PhoneBridge: your Android phone on your Linux desktop",
+  "author": "PhoneBridge <noreply@phonebridge.invalid>",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.phonebridge.desktop",
+    "productName": "PhoneBridge",
+    "executableName": "phonebridge",
+    "artifactName": "PhoneBridge-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icons/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "icon": "build/icons",
+      "synopsis": "Your Android phone on your Linux desktop",
+      "description": "Notifications, messages, calls, contacts, calendar and files from your Android phone, over your own Wi-Fi.",
+      "desktop": {
+        "entry": {
+          "Name": "PhoneBridge",
+          "Comment": "Your Android phone on your desktop",
+          "StartupWMClass": "PhoneBridge",
+          "Keywords": "phone;android;sms;notifications;"
+        }
+      }
+    },
+    "rpm": {
+      "packageName": "phonebridge"
+    }
+  }
+}
