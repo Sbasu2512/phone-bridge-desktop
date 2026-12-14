@@ -1,0 +1,50 @@
+// The one place that says where the chat server is and how the apps talk to it.
+// Change a value here (and copy the file to the other app, see README) and nothing else needs touching.
+//
+// API_BASE_URL is empty on purpose: until you fill it in, chats are saved on the device and messages
+// wait as "Waiting for chat server". Example once you have a server: 'https://chat.example.com'
+export type Route = { method?: string; path: string };
+export type Config = {
+  API_BASE_URL: string;
+  ROUTES: { registerDevice: Required<Route>; lookupPhone: Required<Route>; sendMessage: Required<Route>; stream: { path: string } };
+  REQUEST_TIMEOUT_MS: number;
+  RECONNECT_MIN_MS: number;
+  RECONNECT_MAX_MS: number;
+  PING_MS: number;
+  CRYPTO: {
+    PREKEY_ROTATE_DAYS: number;
+    PREKEY_KEEP_DAYS: number;
+    MAX_SKIPPED_GROUP_KEYS: number;
+    PAD_TO: number;
+    MAX_MESSAGE_BYTES: number;
+    NEW_DEVICE_POLICY: 'require-approval' | 'trust';
+  };
+};
+
+export const config: Config = {
+  API_BASE_URL: '',
+
+  // Paths on the server. {phoneId} and {deviceId} are replaced by the app.
+  ROUTES: {
+    registerDevice: { method: 'PUT', path: '/v1/devices/{deviceId}' },
+    lookupPhone: { method: 'GET', path: '/v1/phones/{phoneId}/devices' },
+    sendMessage: { method: 'POST', path: '/v1/messages' },
+    stream: { path: '/v1/stream' }, // WebSocket; http(s) in API_BASE_URL becomes ws(s)
+  },
+
+  REQUEST_TIMEOUT_MS: 15000,
+  RECONNECT_MIN_MS: 1000,
+  RECONNECT_MAX_MS: 60000,
+  PING_MS: 25000,
+
+  // Cryptography settings. These are not secrets; keys are made on each device and never stored in a repository.
+  CRYPTO: {
+    PREKEY_ROTATE_DAYS: 7, // new signed prekey this often (limits what a stolen key can decrypt)
+    PREKEY_KEEP_DAYS: 14, // old prekeys are kept this long so late messages still open, then destroyed
+    MAX_SKIPPED_GROUP_KEYS: 1000, // out-of-order group messages tolerated per sender
+    PAD_TO: 256, // message sizes are rounded up to this many bytes
+    MAX_MESSAGE_BYTES: 16384,
+    // When a contact shows up with an additional device: 'require-approval' (safe default) or 'trust'.
+    NEW_DEVICE_POLICY: 'require-approval',
+  },
+};

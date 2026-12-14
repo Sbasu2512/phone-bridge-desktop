@@ -1,18 +1,41 @@
-name: Desktop CI
+# Desktop app: tests on every push and pull request. Releases are built in the `phonebridge` release repository.
+name: CI
+
 on:
   push:
     branches: [dev, master, public]
   pull_request:
     branches: [dev, master, public]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
   test:
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install
-      - run: npm test
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn typecheck
+      - run: yarn test
+
+  # Proves the Fedora package still builds, so a release never finds out first. Nothing is published from here.
+  rpm:
+    name: Fedora RPM builds
+    if: github.base_ref == 'public' || github.ref == 'refs/heads/public'
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - run: dnf install -y git nodejs npm rpm-build ruby ruby-devel gcc gcc-c++ make libxcrypt-compat which tar gzip xz
+      - uses: actions/checkout@v4
+      - run: npm install -g yarn
+      - run: scripts/build-rpm.sh 0.0.0-ci

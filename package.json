@@ -2,14 +2,19 @@
   "name": "phonebridge-desktop",
   "version": "0.1.0",
   "private": true,
-  "main": "src/main.js",
+  "main": "out/src/main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/*.test.js",
-    "dist": "electron-builder --linux rpm --publish never",
-    "pack": "electron-builder --linux dir"
+    "build": "tsc -p tsconfig.test.json && tsc -p tsconfig.ui.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.ui.json",
+    "start": "yarn build && electron .",
+    "test": "yarn build && node --test out/test/*.test.js",
+    "dist": "yarn build && electron-builder --linux rpm --publish never",
+    "pack:dir": "yarn build && electron-builder --linux dir"
   },
   "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.2",
     "nodemailer": "^10.6.3",
@@ -20,8 +25,14 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@types/mailparser": "^3.10.0",
+    "@types/node": "^24",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "typescript": "^6.0.3"
   },
   "description": "PhoneBridge: your Android phone on your Linux desktop",
   "author": "PhoneBridge <noreply@phonebridge.invalid>",
@@ -36,7 +47,8 @@
       "buildResources": "build"
     },
     "files": [
-      "src/**/*",
+      "out/src/**/*",
+      "out/shared/**/*",
       "build/icons/icon.png",
       "package.json"
     ],
