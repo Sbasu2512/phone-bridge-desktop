@@ -197,6 +197,11 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
 
   return {
     ready,
+    /** The same encrypted records the transport uses, for other parts of the app (the account) that keep secrets. */
+    vault: {
+      get: (name: string) => ready.then(() => load(`vault:${name}`)),
+      set: (name: string, value: unknown) => ready.then(() => save(`vault:${name}`, value)),
+    },
     status: (): ChatStatus => transport?.status() ?? { configured: false, state: 'unconfigured', phone: null, name: null, pending: [] },
     setProfile: (profile: { phone: string; name?: string }) => transportReady.then(() => transport?.setProfile(profile)),
     approve: (phoneId: string, deviceId: string) => transport?.approve(phoneId, deviceId),

@@ -6,7 +6,23 @@
 export type Route = { method?: string; path: string };
 export type Config = {
   API_BASE_URL: string;
-  ROUTES: { registerDevice: Required<Route>; lookupPhone: Required<Route>; sendMessage: Required<Route>; stream: { path: string } };
+  ROUTES: {
+    registerDevice: Required<Route>;
+    lookupPhone: Required<Route>;
+    sendMessage: Required<Route>;
+    stream: { path: string };
+  };
+  // Accounts: {userId}, {username} and {deviceId} are replaced by the app.
+  ACCOUNT_ROUTES: {
+    usernameAvailable: Required<Route>;
+    createUser: Required<Route>;
+    getUser: Required<Route>;
+    registerAccountDevice: Required<Route>;
+    listAccountDevices: Required<Route>;
+    revokeAccountDevice: Required<Route>;
+    startVerification: Required<Route>;
+  };
+  APPROVAL_VALID_MS: number;
   REQUEST_TIMEOUT_MS: number;
   RECONNECT_MIN_MS: number;
   RECONNECT_MAX_MS: number;
@@ -31,6 +47,18 @@ export const config: Config = {
     sendMessage: { method: 'POST', path: '/v1/messages' },
     stream: { path: '/v1/stream' }, // WebSocket; http(s) in API_BASE_URL becomes ws(s)
   },
+
+  ACCOUNT_ROUTES: {
+    usernameAvailable: { method: 'GET', path: '/user/username/{username}/availability' },
+    createUser: { method: 'POST', path: '/user' },
+    getUser: { method: 'GET', path: '/user/{userId}' },
+    registerAccountDevice: { method: 'POST', path: '/user/{userId}/devices' },
+    listAccountDevices: { method: 'GET', path: '/user/{userId}/devices' },
+    revokeAccountDevice: { method: 'DELETE', path: '/user/{userId}/devices/{deviceId}' },
+    startVerification: { method: 'POST', path: '/user/{userId}/verification' },
+  },
+  // A signed approval (linking a desktop, revoking a device) is valid for this long. The server allows at most 10 minutes.
+  APPROVAL_VALID_MS: 5 * 60 * 1000,
 
   REQUEST_TIMEOUT_MS: 15000,
   RECONNECT_MIN_MS: 1000,

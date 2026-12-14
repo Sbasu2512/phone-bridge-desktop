@@ -147,6 +147,9 @@ export function createE2EE({ x25519, ed25519, hkdf, sha256, xchacha20poly1305, r
     }
   }
 
+  // Signs a plain text with the device's signing key (used for approvals and revocations the server checks).
+  const signText = (identity: Identity, text: string) => b64(ed25519.sign(enc.encode(text), unb64(identity.signSeed)));
+
   const deviceId = (signPub: string) => signPub; // the signing public key is the device's name
 
   // ---- Direct messages ---------------------------------------------------------------------
@@ -244,7 +247,7 @@ export function createE2EE({ x25519, ed25519, hkdf, sha256, xchacha20poly1305, r
   const randomId = () => Array.from(randomBytes(16), (x: number) => x.toString(16).padStart(2, '0')).join('');
 
   return {
-    last10, phoneId, deviceId, createIdentity, maintain, publicBundle, verifyBundle,
+    last10, phoneId, deviceId, createIdentity, maintain, publicBundle, verifyBundle, signText,
     b64decode: unb64, sealDirect, openDirect, newSenderKey, sealGroup, openGroup, signRequest, signToken, randomId, eq,
   };
 }

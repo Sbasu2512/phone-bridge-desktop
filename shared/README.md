@@ -56,3 +56,10 @@ same in Electron and React Native/Hermes).
   Messages still waiting to be delivered are always found through a small encrypted index.
 - `settings-sync.ts` merges settings key by key (newest change wins). Secrets such as app passwords are never synced.
   Only the merge is built: nothing sends settings between devices yet.
+
+## Account (account.ts)
+
+Username sign-up, registering this device's signed key bundle, phone verification (reverse OTP: you send one SMS
+from your phone) and the device list. Times are sent as ISO 8601 UTC strings. A phone signs
+`pb/link/v1|userId|desktopKey|expires` to approve a desktop and `pb/revoke/v1|userId|deviceId|expires` to remove a
+device; the server checks exactly those texts. Handing an approval from the phone to the desktop is not built yet.

@@ -30,6 +30,12 @@ export type ChatStatus = {
 export type WireMessage = Pick<Message, 'id' | 'body' | 'time'>;
 export type Incoming = { chat: ChatDetails; message: WireMessage | null; from?: Member };
 
+/** The server's answer to "start phone verification": send `message` by SMS from your own phone to `sendTo`. */
+export type VerificationChallenge = { sendTo: string; message: string; expiresAt: string };
+export type AccountDevice = { id: string; kind: 'PHONE' | 'DESKTOP'; name: string; deviceId: string; createdAt: string; revokedAt: string | null };
+/** A phone's signed approval of a desktop (what the desktop hands to the server when it registers). */
+export type LinkApproval = { userId: string; username: string; phone: string; expires: string; sig: string };
+
 export type Vault = { get(name: string): Promise<unknown>; set(name: string, value: unknown): Promise<void> };
 
 export type Transport = {
