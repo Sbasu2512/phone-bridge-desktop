@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "rootDir": ".",
+    "outDir": "out"
+  },
+  "include": [
+    "src/**/*.ts",
+    "shared/**/*.ts",
+    "test/**/*.ts"
+  ],
+  "exclude": [
+    "src/ui/**",
+    "node_modules",
+    "out"
+  ]
+}

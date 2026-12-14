@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "esnext",
+    "moduleDetection": "auto",
+    "types": [],
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "src/ui",
+    "outDir": "out/src/ui"
+  },
+  "include": [
+    "src/ui/**/*.ts"
+  ]
+}

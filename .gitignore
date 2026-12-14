@@ -1,4 +1,7 @@
 node_modules/
 dist/
+*.rpm
 .env
-*.pem
+
+# compiled TypeScript
+out/
