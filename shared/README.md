@@ -17,7 +17,7 @@ library and hands it to `e2ee.ts`. Swapping the library means changing only thos
 ## To connect a server
 1. Put its address in `config.ts`: `API_BASE_URL: 'https://chat.example.com'`.
 2. Copy `shared/` to the other app, commit in both repositories.
-3. Build the server to the contract in `phone-bridge-server/docs/API-CONTRACT.md`.
+3. The server is `platform-message` (branch `chat-websocket`); the protocol is in its `src/chat/PROTOCOL.md`.
 
 With `API_BASE_URL` empty nothing goes onto the network; messages stay on the device as "waiting".
 
@@ -32,11 +32,27 @@ same in Electron and React Native/Hermes).
   The sender is authenticated by their device key. Messages are padded to hide length.
 * Group: every member device shares a random sender key with the others (over the 1:1 channel). Each message uses
   the next key in a one-way HKDF chain and is Ed25519-signed, so members cannot forge each other.
-* The server sees ciphertext, hashed phone numbers and public keys, never names, numbers in clear or message text.
+* The server sees ciphertext, usernames, who sends to whom and when, hashed phone numbers and public keys. It never sees message text or files.
 * Contacts' keys are pinned on first contact. A new device of a known contact is held back until approved
   (`NEW_DEVICE_POLICY`).
 
+## Chat over the server (protocol v1)
+* People are found by **username**. `transport.ts` asks the server for a person's device key bundles, checks their
+  signatures, and seals one envelope per recipient device.
+* Messages go over one WebSocket (`/v1/stream`): the server sends a challenge, the device answers with an Ed25519
+  signature, then `send` / `accepted` / `message` / `ack`. Undelivered messages wait on the server until that device
+  acknowledges them, then they are deleted. Re-sending the same message id is safe.
+* Files: encrypted on the device with a random key (`sealBlob`), uploaded as ciphertext (`POST /v1/media`, signed
+  request), and the key travels inside the encrypted message. The receiver downloads before acknowledging, because
+  the server deletes the file once every device has acknowledged. Pass `onFile` to `createChat` to receive files;
+  without it attachments are listed but not downloaded. The apps have no attach button yet.
+* The device keys belong to the account (`account.ts`), so the key the server knows is the key used for chat.
+  Chat starts when the account has a registered device.
+
 ## Known limits (be honest with users until these are done)
+* The signed prekey is not rotated yet (the server has no "update bundle" call), so there is less forward secrecy than
+  the design above intends.
+* Messages are not copied to the sender's own other devices, and delivery receipts are not shown.
 * 1:1 chats do not ratchet per message (no Double Ratchet): a stolen device key exposes what is still on the device
   and messages sealed to the current prekey. Prekeys rotate weekly. For real protection at scale, move to
   libsignal or MLS (OpenMLS) after a protocol review.

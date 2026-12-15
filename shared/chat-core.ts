@@ -4,9 +4,9 @@
 // transport (see transport.ts; null = no server, messages stay "waiting"):
 //   start({ vault, onIncoming({ chat, message }), onOnline, onStatus })   vault = encrypted get/set for its keys
 //   send(chat, message) -> Promise      end-to-end encrypts before anything leaves the device
-//   status(), setProfile({ phone, name }), approve(phoneId, deviceId)
+//   status(), approve(username, deviceId), uploadFile(file), downloadFile(attachment)
 
-import type { Chat, ChatDetails, ChatStatus, Incoming, Member, Message, Nacl, Secrets, Store, StoredChat, Transport, Util } from './types';
+import type { Attachment, Chat, ChatDetails, ChatStatus, Incoming, IncomingFile, Member, Message, Nacl, Secrets, Store, StoredChat, Transport, Util } from './types';
 
 export type { Chat, ChatDetails, ChatStatus, Member, Message } from './types';
 export type ChatClient = ReturnType<typeof createChat>;
@@ -17,6 +17,8 @@ type Options = {
   store: Store;
   secrets: Secrets;
   transport?: Transport | null;
+  /** Where files that arrive with messages are kept (see Transport.start). Without it they are not downloaded. */
+  onFile?: (file: IncomingFile) => Promise<void>;
   onChange?: () => void;
 };
 // Messages are opened (decrypted) only when a chat is shown: `messages` holds the ones opened so far and
@@ -27,7 +29,7 @@ const PAD = 13;
 const WINDOW = 10; // how many older messages are opened beyond the ones on screen
 const PREVIEW = 1; // the chat list only needs the newest message
 
-export function createChat({ nacl, util, store, secrets, transport = null, onChange = () => {} }: Options) {
+export function createChat({ nacl, util, store, secrets, transport = null, onFile, onChange = () => {} }: Options) {
   let key: Uint8Array;
   const chats = new Map<string, Live>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -120,6 +122,7 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
           vault: { get: (name: string) => load(`vault:${name}`), set: (name: string, value: unknown) => save(`vault:${name}`, value) },
           onIncoming: (incoming: Incoming) => run(() => receive(incoming)),
           onOnline: () => flush(),
+          onFile,
           onStatus: () => onChange(),
         })
         .catch(() => {}); // a broken server connection must never stop local chats
@@ -143,15 +146,16 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
     return full;
   }
 
-  // members: [{ name, phone }]
+  // members: [{ name, username }]
+  const USERNAME = /^[a-z0-9._]{3,30}$/;
   function clean(members: Member[]): Member[] {
-    const byPhone = new Map<string, Member>();
+    const byName = new Map<string, Member>();
     for (const m of members) {
-      const phone = String(m.phone).replace(/[^\d+]/g, '');
-      if (phone.replace(/\D/g, '').length < 7) throw new Error(`Not a phone number: ${m.phone}`);
-      byPhone.set(phone.slice(-10), { name: String(m.name || phone).trim(), phone });
+      const username = String(m.username).trim().toLowerCase();
+      if (!USERNAME.test(username)) throw new Error(`Not a username: ${m.username}`);
+      byName.set(username, { name: String(m.name || username).trim(), username });
     }
-    return [...byPhone.values()];
+    return [...byName.values()];
   }
 
   async function deliver(chat: Live, message: Message): Promise<Message> {
@@ -170,10 +174,9 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
   }
 
   // One chat per person: a direct message from someone we already talk to goes into the existing chat.
-  const sameNumber = (a: string, b: string) => String(a).replace(/\D/g, '').slice(-10) === String(b).replace(/\D/g, '').slice(-10);
   const findChat = (details: ChatDetails) =>
     details.type === 'direct'
-      ? [...chats.values()].find((c) => c.type === 'direct' && sameNumber(c.members[0].phone, details.members[0].phone))
+      ? [...chats.values()].find((c) => c.type === 'direct' && c.members[0].username === details.members[0].username)
       : chats.get(details.id);
 
   async function receive({ chat: details, message }: Incoming): Promise<void> {
@@ -202,16 +205,16 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
       get: (name: string) => ready.then(() => load(`vault:${name}`)),
       set: (name: string, value: unknown) => ready.then(() => save(`vault:${name}`, value)),
     },
-    status: (): ChatStatus => transport?.status() ?? { configured: false, state: 'unconfigured', phone: null, name: null, pending: [] },
-    setProfile: (profile: { phone: string; name?: string }) => transportReady.then(() => transport?.setProfile(profile)),
-    approve: (phoneId: string, deviceId: string) => transport?.approve(phoneId, deviceId),
+    status: (): ChatStatus => transport?.status() ?? { configured: false, state: 'unconfigured', username: null, name: null, pending: [] },
+    approve: (username: string, deviceId: string) => transport?.approve(username, deviceId),
+    /** Encrypts and uploads a file; put the result in `send(..., [attachment])`. */
+    uploadFile: (file: { name: string; mime: string; bytes: Uint8Array }) => transportReady.then(() => transport!.uploadFile(file)),
+    downloadFile: (attachment: Attachment) => transportReady.then(() => transport!.downloadFile(attachment)),
 
     createDirect: (member: Member) =>
       run(async (): Promise<string> => {
         const [other] = clean([member]);
-        const same = [...chats.values()].find(
-          (c) => c.type === 'direct' && c.members[0].phone.slice(-10) === other.phone.slice(-10),
-        );
+        const same = [...chats.values()].find((c) => c.type === 'direct' && c.members[0].username === other.username);
         if (same) return same.id;
         const chat = await addChat({ id: newId(), type: 'direct', name: other.name, members: [other] });
         onChange();
@@ -228,13 +231,14 @@ export function createChat({ nacl, util, store, secrets, transport = null, onCha
         return chat.id;
       }),
 
-    send: (chatId: string, text: string) =>
+    send: (chatId: string, text: string, attachments: Attachment[] = []) =>
       run(async () => {
         const chat = chats.get(chatId);
         if (!chat) throw new Error('Chat not found.');
         const body = String(text).trim();
-        if (!body || body.length > 4000) throw new Error('Message must be 1 to 4000 characters.');
-        const message: Message = { id: newId(), chatId, body, time: Date.now(), outgoing: true, status: 'waiting' };
+        if ((!body && !attachments.length) || body.length > 4000) throw new Error('Message must be 1 to 4000 characters.');
+        if (attachments.length > 10) throw new Error('At most 10 files per message.');
+        const message: Message = { id: newId(), chatId, body, ...(attachments.length ? { attachments } : {}), time: Date.now(), outgoing: true, status: 'waiting' };
         await saveMessage(message);
         chat.messages.set(message.id, message);
         onChange();

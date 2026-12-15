@@ -6,11 +6,13 @@
 export type Route = { method?: string; path: string };
 export type Config = {
   API_BASE_URL: string;
+  // Chat. {username} and {mediaId} are replaced by the app.
   ROUTES: {
-    registerDevice: Required<Route>;
-    lookupPhone: Required<Route>;
-    sendMessage: Required<Route>;
     stream: { path: string };
+    deviceBundles: Required<Route>;
+    uploadMedia: Required<Route>;
+    downloadMedia: Required<Route>;
+    iceServers: Required<Route>;
   };
   // Accounts: {userId}, {username} and {deviceId} are replaced by the app.
   ACCOUNT_ROUTES: {
@@ -27,6 +29,8 @@ export type Config = {
   RECONNECT_MIN_MS: number;
   RECONNECT_MAX_MS: number;
   PING_MS: number;
+  SEND_TIMEOUT_MS: number;
+  MAX_FILE_BYTES: number;
   CRYPTO: {
     PREKEY_ROTATE_DAYS: number;
     PREKEY_KEEP_DAYS: number;
@@ -40,12 +44,13 @@ export type Config = {
 export const config: Config = {
   API_BASE_URL: '',
 
-  // Paths on the server. {phoneId} and {deviceId} are replaced by the app.
+  // Paths on the server. Messages travel over the WebSocket; files and call settings over signed HTTP.
   ROUTES: {
-    registerDevice: { method: 'PUT', path: '/v1/devices/{deviceId}' },
-    lookupPhone: { method: 'GET', path: '/v1/phones/{phoneId}/devices' },
-    sendMessage: { method: 'POST', path: '/v1/messages' },
     stream: { path: '/v1/stream' }, // WebSocket; http(s) in API_BASE_URL becomes ws(s)
+    deviceBundles: { method: 'GET', path: '/user/username/{username}/devices' }, // public keys of a person's devices
+    uploadMedia: { method: 'POST', path: '/v1/media' },
+    downloadMedia: { method: 'GET', path: '/v1/media/{mediaId}' },
+    iceServers: { method: 'GET', path: '/v1/calls/ice' }, // calls are off on the server until a TURN server exists
   },
 
   ACCOUNT_ROUTES: {
@@ -64,6 +69,8 @@ export const config: Config = {
   RECONNECT_MIN_MS: 1000,
   RECONNECT_MAX_MS: 60000,
   PING_MS: 25000,
+  SEND_TIMEOUT_MS: 15000, // how long to wait for the server to accept a message
+  MAX_FILE_BYTES: 100 * 1024 * 1024, // same limit as the server (MEDIA_MAX_BYTES)
 
   // Cryptography settings. These are not secrets; keys are made on each device and never stored in a repository.
   CRYPTO: {

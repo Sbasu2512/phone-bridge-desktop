@@ -10,7 +10,7 @@
   let sms: SmsData | null = null;
   let internet: ChatView = { chats: [], error: null, status: null };
   let current: string | null = null; // thread key, 'new-sms', 'new-chat' or 'new-group'
-  let numbers = new Map<string, Member>(); // datalist label -> { name, phone }
+  let numbers = new Map<string, { name: string; phone: string }>(); // datalist label -> { name, phone }
   let sending = false;
   let statusHeld = false; // keeps a send result visible until the next action
   let picked: Member[] = []; // members of the group being created
@@ -27,7 +27,12 @@
 
   const lastTime = (t: Thread): number => t.messages.at(-1)?.time ?? t.created ?? 0;
   const thread = () => threads().find((t) => t.key === current);
-  const person = (typed: string): Member => numbers.get(typed) ?? { name: typed, phone: typed };
+  const person = (typed: string): { name: string; phone: string } => numbers.get(typed) ?? { name: typed, phone: typed };
+  // Internet chats use usernames (the name friends find you by on the chat server), not phone numbers.
+  const chatPerson = (typed: string): Member => {
+    const username = typed.trim().replace(/^@/, '').toLowerCase();
+    return { name: username, username };
+  };
 
   const STATUS: Record<string, string> = { failed: ' · Not sent', pending: ' · Sending', waiting: ' · Waiting for chat server' };
 
@@ -128,7 +133,7 @@
 
   $('addMember').onclick = () => {
     const typed = $<HTMLInputElement>('chatTo').value.trim();
-    if (typed) picked.push(person(typed));
+    if (typed) picked.push(chatPerson(typed));
     $<HTMLInputElement>('chatTo').value = '';
     renderChat();
   };
@@ -156,7 +161,7 @@
         const to = t?.key ?? threads().find((x) => x.kind === 'sms' && x.address && phoneDigits(x.address) === phoneDigits(person(typed).phone))?.key;
         if (to) current = to;
       } else {
-        const id = t?.id ?? (await window.chat.createDirect(person(typed)));
+        const id = t?.id ?? (await window.chat.createDirect(chatPerson(typed)));
         await window.chat.send(id, body);
         current = `net:${id}`;
       }
@@ -168,7 +173,7 @@
   };
 
   function suggestNumbers({ people }: ContactsData): void {
-    numbers = new Map(people.flatMap((p) => p.phones.map((n): [string, Member] => [`${p.name} (${n})`, { name: p.name, phone: n }])));
+    numbers = new Map(people.flatMap((p) => p.phones.map((n): [string, { name: string; phone: string }] => [`${p.name} (${n})`, { name: p.name, phone: n }])));
     $('contactNumbers').replaceChildren(...[...numbers.keys()].map((label) => {
       const option = el('option');
       option.value = label;
@@ -179,29 +184,25 @@
   const setSms = (next: SmsData | null) => { sms = next; render(); };
   const STATE_TEXT: Record<ChatStatus['state'], string> = {
     unconfigured: 'internet chat (no chat server set yet; messages wait on this PC)',
-    'needs-profile': 'internet chat (add your number to start)',
+    'needs-account': 'internet chat (create your account in the phone app)',
     offline: 'internet chat (reconnecting to the chat server)',
     online: 'internet chat (connected)',
   };
   function renderLink(): void {
     const s = internet.status;
     $('chatState').textContent = (s && STATE_TEXT[s.state]) ?? 'internet chat';
-    $('chatLink').hidden = s?.state !== 'needs-profile';
+    $('chatLink').hidden = s?.state !== 'needs-account';
     const pending = s?.pending ?? [];
     $('newDevices').hidden = pending.length === 0;
     $('newDevices').replaceChildren(...pending.map((p) => {
       const li = el('li');
       const approve = el('button', 'Approve');
       approve.setAttribute('aria-label', 'Approve new device ' + p.deviceId.slice(0, 8));
-      approve.onclick = () => window.chat.approve(p.phoneId, p.deviceId);
-      li.append(el('p', 'A contact is using a new device (' + p.deviceId.slice(0, 8) + '). Approve only if they told you.'), approve);
+      approve.onclick = () => window.chat.approve(p.username, p.deviceId);
+      li.append(el('p', p.username + ' is using a new device (' + p.deviceId.slice(0, 8) + '). Approve only if they told you.'), approve);
       return li;
     }));
   }
-  $<HTMLFormElement>('chatLink').onsubmit = async (e) => {
-    e.preventDefault();
-    try { await window.chat.setProfile($<HTMLInputElement>('myPhone').value, $<HTMLInputElement>('myName').value); } catch (err) { toast(errorText(err)); }
-  };
   const setInternet = (next: ChatView) => { internet = next; renderLink(); render(); };
   window.sms.onChange(setSms);
   window.sms.get().then(setSms);

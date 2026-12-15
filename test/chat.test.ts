@@ -16,14 +16,14 @@ const keyring = {
   encryptString: (s) => Buffer.from(s).reverse(),
   decryptString: (b) => Buffer.from(b).reverse().toString(),
 };
-const asha = { name: 'Asha', phone: '+91 98765 43210' };
-const ravi = { name: 'Ravi', phone: '91234 56780' };
+const asha = { name: 'Asha', username: 'asha' };
+const ravi = { name: 'Ravi', username: 'ravi' };
 
 test('saves chats and groups encrypted and reloads them', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-'));
   const chat = openChat(dir, keyring, () => {});
   const direct = await chat.createDirect(asha);
-  assert.strictEqual(await chat.createDirect({ name: 'x', phone: '09876543210' }), direct);
+  assert.strictEqual(await chat.createDirect({ name: 'x', username: 'ASHA' }), direct);
   await assert.rejects(chat.createGroup('Trip', [asha]), /two other people/);
   const group = await chat.createGroup('Trip', [asha, ravi]);
   await chat.send(group, 'secret plan');

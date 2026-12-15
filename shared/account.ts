@@ -38,8 +38,13 @@ export function createAccountClient({ config, e2ee, fetch, now = Date.now }: { c
   const R = config.ACCOUNT_ROUTES;
   let vault!: Vault;
   let state!: AccountState;
+  let loaded: Promise<AccountState> | null = null;
+  const listeners = new Set<() => void>();
 
-  const save = () => vault.set(KEY, state);
+  const save = async () => {
+    await vault.set(KEY, state);
+    listeners.forEach((listener) => listener());
+  };
   const fill = (path: string, values: Record<string, string>) =>
     path.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(values[name] ?? ''));
 
@@ -78,14 +83,23 @@ export function createAccountClient({ config, e2ee, fetch, now = Date.now }: { c
 
   return {
     /** Loads (or creates) the device identity. Call once at start-up. */
-    async load(v: Vault): Promise<AccountState> {
+    load(v: Vault): Promise<AccountState> {
       vault = v;
-      state = ((await vault.get(KEY)) as AccountState | undefined) ?? {
-        identity: e2ee.createIdentity(), phone: null, userId: null, username: null, displayName: null,
-        registrationToken: null, deviceRowId: null, kind: null, verified: false,
-      };
-      await save();
-      return state;
+      // Both the chat engine and the account screen ask for this; the second asker gets the first answer.
+      return (loaded ??= (async () => {
+        state = ((await vault.get(KEY)) as AccountState | undefined) ?? {
+          identity: e2ee.createIdentity(), phone: null, userId: null, username: null, displayName: null,
+          registrationToken: null, deviceRowId: null, kind: null, verified: false,
+        };
+        await save();
+        return state;
+      })());
+    },
+
+    /** Called after every saved change of the account (sign-up, device registered, ...). Returns a way to stop listening. */
+    onChange(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
 
     state: (): AccountState => state,

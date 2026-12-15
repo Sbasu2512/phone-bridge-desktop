@@ -30,14 +30,14 @@ interface SmsMessage { id: string; address: string; body: string; time: number; 
 interface SmsThread { key: string; address: string; name: string; canReply: boolean; messages: SmsMessage[] }
 interface SmsData { permission: boolean; canSend: boolean; sendProblem: string | null; threads: SmsThread[] }
 
-interface Member { name: string; phone: string }
+interface Member { name: string; username: string }
 interface ChatMessage { id: string; chatId: string; body: string; time: number; outgoing: boolean; status: 'waiting' | 'sent' | 'received' }
 interface ChatItem { id: string; type: 'direct' | 'group'; name: string; members: Member[]; created: number; messages: ChatMessage[]; total: number; hasMore: boolean }
 interface ChatStatus {
   configured: boolean;
-  state: 'unconfigured' | 'needs-profile' | 'offline' | 'online';
-  phone: string | null; name: string | null;
-  pending: { phoneId: string; deviceId: string }[];
+  state: 'unconfigured' | 'needs-account' | 'offline' | 'online';
+  username: string | null; name: string | null;
+  pending: { username: string; deviceId: string }[];
 }
 interface ChatView { chats: ChatItem[]; error: string | null; status: ChatStatus | null }
 
@@ -144,8 +144,7 @@ interface Window {
     load(id: string, visible: number): Promise<void>;
     release(id: string): Promise<void>;
     status(): Promise<ChatStatus>;
-    setProfile(phone: string, name: string): Promise<void>;
-    approve(phoneId: string, deviceId: string): Promise<void>;
+    approve(username: string, deviceId: string): Promise<void>;
   };
 }
 

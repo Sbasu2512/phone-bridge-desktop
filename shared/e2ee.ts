@@ -234,20 +234,43 @@ export function createE2EE({ x25519, ed25519, hkdf, sha256, xchacha20poly1305, r
   }
 
   // ---- Signing server requests (no passwords or tokens: the device key proves who is asking) ---
-  function signRequest(identity: Identity, method: string, path: string, body: string, now = Date.now()) {
-    const text = enc.encode(`${method}\n${path}\n${now}\n${b64(sha256(enc.encode(body || '')))}`);
-    return { 'X-PB-Device': identity.signPub, 'X-PB-Time': String(now), 'X-PB-Sig': b64(ed25519.sign(text, unb64(identity.signSeed))) };
+  const hex = (bytes: Bytes) => Array.from(bytes, (x: number) => x.toString(16).padStart(2, '0')).join('');
+  const sha256Hex = (bytes: Bytes) => hex(sha256(bytes));
+
+  // Headers for a signed HTTP request. The server accepts a request once, within 5 minutes of its own clock.
+  // `path` has no query string. `body` is what is sent (empty for GET).
+  function signHttp(identity: Identity, method: string, path: string, body: Bytes = new Uint8Array(0), now = Date.now(), nonce = randomId()) {
+    const time = new Date(now).toISOString();
+    const hash = sha256Hex(body);
+    return {
+      'X-PB-Device': identity.signPub,
+      'X-PB-Time': time,
+      'X-PB-Nonce': nonce,
+      'X-PB-Content-Sha256': hash,
+      'X-PB-Signature': signText(identity, `pb/http/v1|${method.toUpperCase()}|${path}|${time}|${nonce}|${hash}`),
+    };
   }
-  const signToken = (identity: Identity, purpose: string, now = Date.now()) => ({
-    device: identity.signPub,
-    time: now,
-    sig: b64(ed25519.sign(enc.encode(`pb/${purpose}/v1\n${now}`), unb64(identity.signSeed))),
-  });
+
+  // The answer to the server's WebSocket challenge.
+  const signChallenge = (identity: Identity, nonce: string) => signText(identity, `pb/ws/v1|${nonce}`);
+
+  // ---- Files ------------------------------------------------------------------------------
+  // A file is encrypted with its own random key. The key travels inside the (end-to-end encrypted) message,
+  // so the server only ever holds ciphertext it cannot open.
+  function sealBlob(plain: Bytes): { data: Bytes; key: string } {
+    const key = randomBytes(32);
+    const nonce = randomBytes(24);
+    return { data: cat(nonce, xchacha20poly1305(key, nonce).encrypt(plain)), key: b64(key) };
+  }
+  function openBlob(data: Bytes, key: string): Bytes {
+    if (data.length < 24 + 16) throw new Error('File is damaged.');
+    return xchacha20poly1305(unb64(key), data.slice(0, 24)).decrypt(data.slice(24));
+  }
 
   const randomId = () => Array.from(randomBytes(16), (x: number) => x.toString(16).padStart(2, '0')).join('');
 
   return {
     last10, phoneId, deviceId, createIdentity, maintain, publicBundle, verifyBundle, signText,
-    b64decode: unb64, sealDirect, openDirect, newSenderKey, sealGroup, openGroup, signRequest, signToken, randomId, eq,
+    b64decode: unb64, sealDirect, openDirect, newSenderKey, sealGroup, openGroup, signHttp, signChallenge, sha256Hex, sealBlob, openBlob, randomId, eq,
   };
 }

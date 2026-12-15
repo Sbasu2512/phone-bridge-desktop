@@ -160,14 +160,13 @@ app.whenReady().then(async () => {
     await chat.ready.catch(() => {});
     return chatView();
   });
-  ipcMain.handle('chat:direct', (_e, member: { name: string; phone: string }) => chat.createDirect(member));
-  ipcMain.handle('chat:group', (_e, name: string, members: { name: string; phone: string }[]) => chat.createGroup(name, members));
+  ipcMain.handle('chat:direct', (_e, member: { name: string; username: string }) => chat.createDirect(member));
+  ipcMain.handle('chat:group', (_e, name: string, members: { name: string; username: string }[]) => chat.createGroup(name, members));
   ipcMain.handle('chat:send', (_e, id: unknown, text: string) => chat.send(String(id), text));
   ipcMain.handle('chat:load', (_e, id: unknown, visible: unknown) => chat.load(String(id), Math.min(500, Number(visible) || 30)));
   ipcMain.handle('chat:release', (_e, id: unknown) => chat.release(String(id)));
   ipcMain.handle('chat:status', () => chat.status());
-  ipcMain.handle('chat:profile', (_e, phone: unknown, name: unknown) => chat.setProfile({ phone: String(phone), name: String(name || '') }));
-  ipcMain.handle('chat:approve', (_e, phoneId: unknown, deviceId: unknown) => chat.approve(String(phoneId), String(deviceId)));
+  ipcMain.handle('chat:approve', (_e, username: unknown, deviceId: unknown) => chat.approve(String(username), String(deviceId)));
   ipcMain.handle('getState', () => server.state());
   ipcMain.handle('getPairing', pairing);
   ipcMain.on('dismiss', (_e, key: unknown) => server.dismiss(String(key)));
