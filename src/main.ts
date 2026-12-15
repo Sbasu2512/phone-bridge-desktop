@@ -13,6 +13,8 @@ import type { MailEvent, MailSettings } from './types';
 import { registerPhoneIpc } from './ipc';
 import { attachFiles } from './files';
 import { openChat } from './chat';
+import { makeAccount, makeTransport } from './crypto';
+import { linkChatAccount } from './linking';
 import type { FullIdentity } from './types';
 
 const PORT = 8765;
@@ -151,7 +153,8 @@ app.whenReady().then(async () => {
   });
   let chatError: string | null = null;
   const chatView = () => ({ chats: chatError ? [] : chat.list(), error: chatError, status: chatError ? null : chat.status() });
-  const chat = openChat(app.getPath('userData'), safeStorage, () => toWindow('chat')(chatView()));
+  const account = makeAccount();
+  const chat = openChat(app.getPath('userData'), safeStorage, () => toWindow('chat')(chatView()), makeTransport({ account }));
   chat.ready.catch((err: unknown) => {
     chatError = (err as Error).message;
     toWindow('chat')(chatView());
@@ -166,6 +169,11 @@ app.whenReady().then(async () => {
   ipcMain.handle('chat:load', (_e, id: unknown, visible: unknown) => chat.load(String(id), Math.min(500, Number(visible) || 30)));
   ipcMain.handle('chat:release', (_e, id: unknown) => chat.release(String(id)));
   ipcMain.handle('chat:status', () => chat.status());
+  ipcMain.handle('chat:link', async () => {
+    await chat.ready;
+    await account.load(chat.vault);
+    return linkChatAccount({ phone: server, account, deviceName: os.hostname() || 'This PC' });
+  });
   ipcMain.handle('chat:approve', (_e, username: unknown, deviceId: unknown) => chat.approve(String(username), String(deviceId)));
   ipcMain.handle('getState', () => server.state());
   ipcMain.handle('getPairing', pairing);

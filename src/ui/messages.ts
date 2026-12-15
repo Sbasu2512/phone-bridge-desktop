@@ -203,6 +203,13 @@
       return li;
     }));
   }
+  $('linkChat').onclick = async () => {
+    const button = $<HTMLButtonElement>('linkChat');
+    button.disabled = true;
+    toast('Open the PhoneBridge app on your phone and approve this PC (Account tab).');
+    try { toast(`Linked to @${await window.chat.link()}.`); } catch (err) { toast(errorText(err)); }
+    button.disabled = false;
+  };
   const setInternet = (next: ChatView) => { internet = next; renderLink(); render(); };
   window.sms.onChange(setSms);
   window.sms.get().then(setSms);

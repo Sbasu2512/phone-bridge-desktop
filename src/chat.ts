@@ -4,7 +4,7 @@ import path from 'node:path';
 import nacl from 'tweetnacl';
 import util from 'tweetnacl-util';
 import { createChat } from '../shared/chat-core';
-import type { Transport } from '../shared/types';
+import type { IncomingFile, Transport } from '../shared/types';
 import { makeTransport } from './crypto';
 import type { KeyRing } from './types';
 
@@ -20,7 +20,7 @@ const missing =
     throw err;
   };
 
-export function openChat(dir: string, safeStorage: KeyRing, onChange: () => void, transport: Transport = makeTransport()) {
+export function openChat(dir: string, safeStorage: KeyRing, onChange: () => void, transport: Transport = makeTransport(), options: { onFile?: (file: IncomingFile) => Promise<void> } = {}) {
   const records = path.join(dir, 'chat');
   const keyFile = path.join(dir, 'chat.key');
   const fileFor = (name: string) => path.join(records, Buffer.from(name).toString('base64url'));
@@ -38,6 +38,7 @@ export function openChat(dir: string, safeStorage: KeyRing, onChange: () => void
     util,
     transport,
     onChange,
+    onFile: options.onFile,
     store: {
       get: (name) => fs.readFile(fileFor(name), 'utf8'),
       async set(name, value) {

@@ -145,6 +145,7 @@ interface Window {
     release(id: string): Promise<void>;
     status(): Promise<ChatStatus>;
     approve(username: string, deviceId: string): Promise<void>;
+    link(): Promise<string>;
   };
 }
 

@@ -92,6 +92,8 @@ export class BridgeServer extends EventEmitter {
     else if (msg.type === 'contacts') return void this.emit('contacts', msg as unknown as ContactsMessage);
     else if (msg.type === 'messages') return this.setMessages(msg as MessagesPayload);
     else if (msg.type === 'calls') return this.setCalls(msg as CallsPayload);
+    else if (msg.type === 'link-approval') return void this.emit('link-approval', msg.approval);
+    else if (msg.type === 'link-denied') return void this.emit('link-denied')
     else if (msg.type === 'result') return this.pending.get(msg.requestId as string)?.(msg.ok ? null : String(msg.error));
     else return;
     this.changed();

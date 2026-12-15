@@ -87,4 +87,5 @@ contextBridge.exposeInMainWorld('chat', {
   release: invoke('chat:release'),
   status: invoke('chat:status'),
   approve: invoke('chat:approve'),
+  link: invoke('chat:link'),
 });
